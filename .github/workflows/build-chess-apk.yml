@@ -25,6 +25,11 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
 
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.3.1'
+
       - name: Extract Android project ZIP
         run: |
           unzip -q MITU_TOURNAMENT_Firebase_Config_Updated.zip -d extracted-project
@@ -32,21 +37,18 @@ jobs:
       - name: Build Debug APK
         shell: bash
         run: |
-          GRADLEW="$(find extracted-project -type f -name gradlew -print -quit)"
+          PROJECT_DIR="extracted-project/MITU_TOURNAMENT_MVP"
 
-          if [ -z "$GRADLEW" ]; then
-            echo "ERROR: ZIP-এর ভিতরে gradlew পাওয়া যায়নি"
-            find extracted-project -maxdepth 5 -print
+          if [ ! -f "$PROJECT_DIR/settings.gradle.kts" ]; then
+            echo "Android project not found"
             exit 1
           fi
 
-          PROJECT_DIR="$(dirname "$GRADLEW")"
-          chmod +x "$GRADLEW"
-          "$GRADLEW" -p "$PROJECT_DIR" assembleDebug
+          gradle -p "$PROJECT_DIR" assembleDebug --stacktrace
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: MITU-TOURNAMENT-debug-apk
-          path: extracted-project/**/app/build/outputs/apk/debug/app-debug.apk
+          path: extracted-project/MITU_TOURNAMENT_MVP/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
