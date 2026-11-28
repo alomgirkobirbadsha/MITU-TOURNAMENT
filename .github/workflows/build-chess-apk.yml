@@ -1,3 +1,4 @@
+
 name: Build MITU TOURNAMENT APK
 
 on:
@@ -20,20 +21,32 @@ jobs:
         with:
           java-version: '17'
           distribution: 'temurin'
-          cache: gradle
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
 
-      - name: Make gradlew executable
-        run: chmod +x ./gradlew
+      - name: Extract Android project ZIP
+        run: |
+          unzip -q MITU_TOURNAMENT_Firebase_Config_Updated.zip -d extracted-project
 
       - name: Build Debug APK
-        run: ./gradlew assembleDebug --stacktrace
+        shell: bash
+        run: |
+          GRADLEW="$(find extracted-project -type f -name gradlew -print -quit)"
 
-      - name: Upload APK artifact
+          if [ -z "$GRADLEW" ]; then
+            echo "ERROR: ZIP-এর ভিতরে gradlew পাওয়া যায়নি"
+            find extracted-project -maxdepth 5 -print
+            exit 1
+          fi
+
+          PROJECT_DIR="$(dirname "$GRADLEW")"
+          chmod +x "$GRADLEW"
+          "$GRADLEW" -p "$PROJECT_DIR" assembleDebug
+
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: MITU-TOURNAMENT-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: extracted-project/**/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
