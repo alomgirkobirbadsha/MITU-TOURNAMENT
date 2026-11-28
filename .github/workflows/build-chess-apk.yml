@@ -62,11 +62,9 @@ jobs:
             echo "app/build.gradle.kts not found"
             exit 1
           fi
-
-          sed -i "s/compileSdk = 36/compileSdk = 37/" "$APP_GRADLE"
-          chmod +x "$PROJECT_DIR/gradlew"
-
-      - name: Build APK
+       "$SDKMANAGER" --channel=0 --install "platforms;android-36" "build-tools;36.0.0"
+          
+            - name: Build APK
         run: |
           cd "$PROJECT_DIR"
           ./gradlew --version
