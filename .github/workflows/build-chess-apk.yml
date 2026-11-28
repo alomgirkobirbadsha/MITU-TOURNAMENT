@@ -1,5 +1,5 @@
 
-name: Build Chess Alomgir Tournament APK
+name: Build MITU TOURNAMENT APK
 
 on:
   workflow_dispatch:
@@ -34,20 +34,22 @@ jobs:
       - name: Install Android SDK
         run: |
           SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | head -n 1)"
+
           if [ -z "$SDKMANAGER" ]; then
             echo "SDK Manager not found"
             exit 1
           fi
 
           yes | "$SDKMANAGER" --licenses || true
-          "$SDKMANAGER" --channel=3 --install "platforms;android-37" "build-tools;36.0.0"
+
+          "$SDKMANAGER" --install "platforms;android-36" "build-tools;36.0.0"
 
       - name: Extract project ZIP
         run: |
           mkdir -p project
           unzip -q Chess_Alomgir_Tournament_Project-1.zip -d project
 
-      - name: Locate project
+      - name: Locate Android project
         run: |
           SETTINGS_FILE="$(find project -type f \( -name settings.gradle.kts -o -name settings.gradle \) | head -n 1)"
 
@@ -68,16 +70,14 @@ jobs:
             exit 1
           fi
 
-          sed -i -E 's/(compileSdk[[:space:]]*=[[:space:]]*)36/\1 37/; s/(compileSdk[[:space:]]+)36/\1 37/' "$APP_GRADLE"
-
           grep -nE 'compileSdk|targetSdk' "$APP_GRADLE" || true
 
           chmod +x "$PROJECT_DIR/gradlew"
 
-      - name: Build APK
+      - name: Build Debug APK
         run: |
           cd "$PROJECT_DIR"
-          ./gradlew assembleDebug
+          ./gradlew --no-daemon assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
@@ -85,3 +85,4 @@ jobs:
           name: MITU-TOURNAMENT-APK
           path: project/**/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+          retention-days: 7
