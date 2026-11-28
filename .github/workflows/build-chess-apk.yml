@@ -29,30 +29,25 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '9.3.1'
+          gradle-version: '9.4.1'
 
-      - name: Install Android SDK 37
+      - name: Install Android SDK
         run: |
           SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | head -n 1)"
           if [ -z "$SDKMANAGER" ]; then
-            echo "Android SDK Manager not found"
+            echo "SDK Manager not found"
             exit 1
           fi
 
           yes | "$SDKMANAGER" --licenses || true
-          "$SDKMANAGER" --channel=0 --install "platforms;android-37" "build-tools;36.0.0"
+          "$SDKMANAGER" --channel=3 --install "platforms;android-37" "build-tools;36.0.0"
 
       - name: Extract project ZIP
         run: |
-          if [ ! -f "Chess_Alomgir_Tournament_Project-1.zip" ]; then
-            echo "Project ZIP not found"
-            exit 1
-          fi
-
           mkdir -p project
           unzip -q Chess_Alomgir_Tournament_Project-1.zip -d project
 
-      - name: Locate and configure project
+      - name: Locate project
         run: |
           SETTINGS_FILE="$(find project -type f \( -name settings.gradle.kts -o -name settings.gradle \) | head -n 1)"
 
@@ -69,32 +64,24 @@ jobs:
           APP_GRADLE="$PROJECT_DIR/app/build.gradle.kts"
 
           if [ ! -f "$APP_GRADLE" ]; then
-            echo "app/build.gradle.kts not found"
+            echo "App Gradle file not found"
             exit 1
           fi
 
-          echo "Updating compileSdk to 37"
           sed -i -E 's/(compileSdk[[:space:]]*=[[:space:]]*)36/\1 37/; s/(compileSdk[[:space:]]+)36/\1 37/' "$APP_GRADLE"
 
-          echo "Android SDK configuration:"
           grep -nE 'compileSdk|targetSdk' "$APP_GRADLE" || true
-
-          if [ ! -f "$PROJECT_DIR/gradlew" ]; then
-            echo "Gradle wrapper not found"
-            exit 1
-          fi
 
           chmod +x "$PROJECT_DIR/gradlew"
 
-      - name: Build Debug APK
+      - name: Build APK
         run: |
           cd "$PROJECT_DIR"
-          ./gradlew --version
           ./gradlew assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Chess-Alomgir-Tournament-APK
+          name: MITU-TOURNAMENT-APK
           path: project/**/build/outputs/apk/debug/*.apk
           if-no-files-found: error
