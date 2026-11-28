@@ -1,4 +1,4 @@
-
+ 
 name: Build MITU TOURNAMENT APK
 
 on:
@@ -34,6 +34,50 @@ jobs:
         run: |
           unzip -q MITU_TOURNAMENT_Firebase_Config_Updated.zip -d extracted-project
 
+      - name: Fix Debug Signing
+        shell: bash
+        run: |
+          PROJECT_DIR="extracted-project/MITU_TOURNAMENT_MVP"
+
+          python3 - <<'PY'
+          from pathlib import Path
+
+          root = Path("extracted-project/MITU_TOURNAMENT_MVP")
+          candidates = [
+              root / "app" / "build.gradle.kts",
+              root / "app" / "build.gradle"
+          ]
+
+          changed = False
+
+          for path in candidates:
+              if not path.exists():
+                  continue
+
+              lines = path.read_text(encoding="utf-8").splitlines()
+              kept = []
+
+              for line in lines:
+                  if "signingConfig" in line and "debugConfig" in line:
+                      changed = True
+                      print("Removed:", line.strip())
+                  else:
+                      kept.append(line)
+
+              if len(kept) != len(lines):
+                  path.write_text(
+                      "\n".join(kept) + "\n",
+                      encoding="utf-8"
+                  )
+
+          if not changed:
+              raise SystemExit(
+                  "ERROR: Custom debugConfig signing assignment not found."
+              )
+
+          print("Debug signing configuration fixed.")
+          PY
+
       - name: Build Debug APK
         shell: bash
         run: |
@@ -45,6 +89,17 @@ jobs:
           fi
 
           gradle -p "$PROJECT_DIR" assembleDebug --stacktrace
+
+      - name: Verify APK
+        run: |
+          APK="extracted-project/MITU_TOURNAMENT_MVP/app/build/outputs/apk/debug/app-debug.apk"
+
+          if [ ! -f "$APK" ]; then
+            echo "APK file not found"
+            exit 1
+          fi
+
+          ls -lh "$APK"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
