@@ -1,0 +1,74 @@
+
+name: MITU TOURNAMENT Cloud APK Build
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK 36
+        run: |
+          sdkmanager "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+
+      - name: Extract Android Project
+        run: |
+          mkdir -p .ci-source
+          unzip -oq MITU_TOURNAMENT_Firebase_Config_Updated.zip -d .ci-source
+          PROJECT_DIR=$(find .ci-source -type f -name gradlew -printf '%h\n' | head -n 1)
+          if [ -z "$PROJECT_DIR" ]; then
+            PROJECT_DIR=$(find . -maxdepth 5 -type f -name gradlew -not -path './.git/*' -printf '%h\n' | head -n 1)
+          fi
+          if [ -z "$PROJECT_DIR" ]; then
+            echo "ERROR: gradlew not found in project archive"
+            exit 1
+          fi
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          echo "Found project: $PROJECT_DIR"
+
+      - name: Prepare Gradle
+        run: |
+          chmod +x "$PROJECT_DIR/gradlew"
+          if [ -f "$PROJECT_DIR/gradle.properties" ]; then
+            sed -i '/android.aapt2FromMavenOverride/d' "$PROJECT_DIR/gradle.properties"
+          fi
+          if [ -f "$PROJECT_DIR/app/build.gradle.kts" ]; then
+            sed -i 's/compileSdk = 35/compileSdk = 36/g' "$PROJECT_DIR/app/build.gradle.kts"
+          fi
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Build Debug APK
+        run: |
+          "$PROJECT_DIR/gradlew" -p "$PROJECT_DIR" :app:assembleDebug --no-daemon --stacktrace
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: MITU-TOURNAMENT-DEBUG-APK
+          path: .ci-source/**/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 7
+
